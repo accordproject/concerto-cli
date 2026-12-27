@@ -246,7 +246,7 @@ describe('concerto-cli', () => {
         });
         it('should not compile to an unknown model', async () => {
             const dir = await tmp.dir({ unsafeCleanup: true });
-            await Commands.compile('BLAH', models, dir.path, {offline:false});
+            await Commands.compile('BLAH', models, dir.path, {offline:false}).should.be.rejectedWith('Unrecognized target: BLAH. Supported targets are: ');
             fs.readdirSync(dir.path).length.should.be.equal(0);
             dir.cleanup();
         });
