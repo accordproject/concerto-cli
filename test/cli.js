@@ -557,6 +557,97 @@ describe('concerto-cli', () => {
             });
         });
 
+        describe('with similar namespaces', () => {
+            let dir;
+
+            const write = (name, content) => {
+                const file = path.join(dir.path, name);
+                fs.writeFileSync(file, content, 'utf-8');
+                return file;
+            };
+            const read = (file) => fs.readFileSync(file, 'utf-8');
+
+            beforeEach(async () => {
+                dir = await tmp.dir({ unsafeCleanup: true });
+            });
+
+            afterEach(async () => {
+                await dir.cleanup();
+            });
+
+            it('should not change the import of a namespace that ends with an updated namespace', async () => {
+                const updated = write('acme.cto', 'namespace org.acme@1.0.0\n\nconcept A {\n}\n');
+                const importer = write('shop.cto', `namespace shop@1.0.0
+
+import org.acme@1.0.0.{ A }
+import my.org.acme@1.0.0.M
+
+concept Shop {
+  o A a
+  o M m
+}
+`);
+                await Commands.version('major', [updated, importer]);
+                read(importer).should.contain('import org.acme@2.0.0.{ A }\n');
+                read(importer).should.contain('import my.org.acme@1.0.0.M\n');
+            });
+
+            it('should not change the import of a version that starts with an updated version', async () => {
+                const updated = write('acme.cto', 'namespace org.acme@1.0.1\n\nconcept A {\n}\n');
+                const importer = write('shop.cto', `namespace shop@1.0.0
+
+import org.acme@1.0.10.A
+import org.acme@1.0.1-beta.1.{B}
+`);
+                await Commands.version('major', [updated, importer]);
+                read(importer).should.contain('import org.acme@1.0.10.A\n');
+                read(importer).should.contain('import org.acme@1.0.1-beta.1.{B}\n');
+            });
+
+            it('should update each import once when two versions of a namespace are updated', async () => {
+                const first = write('acme1.cto', 'namespace org.acme@1.0.0\n\nconcept A {\n}\n');
+                const second = write('acme2.cto', 'namespace org.acme@2.0.0\n\nconcept A {\n}\n');
+                const importer = write('shop.cto', 'namespace shop@1.0.0\n\nimport org.acme@1.0.0.{A}\n');
+                await Commands.version('major', [first, second, importer]);
+                read(first).should.contain('namespace org.acme@2.0.0');
+                read(second).should.contain('namespace org.acme@3.0.0');
+                read(importer).should.contain('import org.acme@2.0.0.{A}');
+            });
+
+            it('should update the location of an updated import', async () => {
+                const updated = write('acme.cto', 'namespace org.acme@1.0.0\n\nconcept A {\n}\n');
+                const importer = write('shop.cto', 'namespace shop@1.0.0\n\nimport org.acme@1.0.0.{A} from https://example.com/org.acme@1.0.0.cto\n');
+                await Commands.version('major', [updated, importer]);
+                read(importer).should.contain('import org.acme@2.0.0.{A} from https://example.com/org.acme@2.0.0.cto');
+            });
+
+            it('should only change the imports of updated namespaces in a metamodel file', async () => {
+                const updated = write('acme.cto', 'namespace org.acme@1.0.0\n\nconcept A {\n}\n');
+                const metamodel = write('shop.json', JSON.stringify(Parser.parse(
+                    'namespace shop@1.0.0\n\nimport org.acme@1.0.0.{A}\nimport my.org.acme@1.0.0.{M}\n'
+                )));
+                await Commands.version('major', [updated, metamodel]);
+                JSON.parse(read(metamodel)).imports.map(({ namespace }) => namespace)
+                    .should.deep.equal(['org.acme@2.0.0', 'my.org.acme@1.0.0']);
+            });
+
+            it('should update a metamodel file without imports', async () => {
+                const updated = write('acme.cto', 'namespace org.acme@1.0.0\n\nconcept A {\n}\n');
+                const metamodel = write('shop.json', JSON.stringify({
+                    $class: 'concerto.metamodel@1.0.0.Model',
+                    namespace: 'shop@1.0.0',
+                    declarations: [],
+                }));
+                await Commands.version('major', [updated, metamodel]);
+                JSON.parse(read(metamodel)).namespace.should.equal('shop@2.0.0');
+            });
+
+            it('should update a version with build metadata', async () => {
+                const updated = write('acme.cto', 'namespace org.acme@1.0.0+build.5\n\nconcept A {\n}\n');
+                await Commands.version('minor', [updated]);
+                read(updated).should.contain('namespace org.acme@1.1.0\n');
+            });
+        });
     });
 
     describe('#compare', async () => {
