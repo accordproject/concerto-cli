@@ -20,6 +20,17 @@ const fs = require('fs');
 const { glob } = require('glob');
 const Commands = require('./lib/commands');
 
+/**
+ * Reports a failed command and makes the process exit with code 1, so that
+ * scripts and CI builds notice. This sets the exit code, instead of calling
+ * process.exit(), so that all of the output is written first.
+ * @param {Error|string} err the error to log
+ */
+function fail(err) {
+    Logger.error(err);
+    process.exitCode = 1;
+}
+
 require('yargs')
     .scriptName('concerto')
     .demandCommand(1, '# Please specify a command')
@@ -72,10 +83,10 @@ require('yargs')
                 })
                 .catch((err) => {
                     Logger.info('Input is invalid');
-                    Logger.error(err);
+                    fail(err);
                 });
         } catch (err){
-            Logger.error(err);
+            fail(err);
             return;
         }
     })
@@ -173,7 +184,7 @@ require('yargs')
                 Logger.info(result);
             })
             .catch((err) => {
-                Logger.error(err.message);
+                fail(err.message);
             });
     })
     .command('get', 'save local copies of external model dependencies', (yargs) => {
@@ -198,7 +209,7 @@ require('yargs')
                 Logger.info(result);
             })
             .catch((err) => {
-                Logger.error(err.message);
+                fail(err.message);
             });
     })
     .command('parse', 'parse a cto string to a JSON syntax tree', (yargs) => {
@@ -238,7 +249,7 @@ require('yargs')
                 }
             })
             .catch((err) => {
-                Logger.error(err.message);
+                fail(err.message);
             });
     })
     .command('print', 'print a JSON syntax tree to a cto string', (yargs) => {
@@ -259,7 +270,7 @@ require('yargs')
                 }
             })
             .catch((err) => {
-                Logger.error(err.message);
+                fail(err.message);
             });
     })
     .command('version <release>', 'modify the version of one or more model files', yargs => {
@@ -316,7 +327,7 @@ require('yargs')
     }, argv => {
         return Commands.compare(argv.old, argv.new)
             .catch((err) => {
-                Logger.error(err.message);
+                fail(err.message);
             });
     })
     .command('infer', 'generate a concerto model from a source schema', (yargs) => {
@@ -356,7 +367,7 @@ require('yargs')
                 console.log(cto);
             }
         } catch (err){
-            Logger.error(err);
+            fail(err);
             return;
         }
     })
@@ -411,7 +422,7 @@ require('yargs')
                 console.log(JSON.stringify(obj, null, 2));
             })
             .catch((err) => {
-                Logger.error(err.message);
+                fail(err.message);
             });
     })
     .command('decorate', 'apply the decorators and vocabs to the target models from given list of dcs files and vocab files', yargs => {
@@ -459,7 +470,7 @@ require('yargs')
                 console.log(obj);
             })
             .catch((err) => {
-                Logger.error(err.message);
+                fail(err.message);
             });
     })
     .command('extract-decorators','extracts the decorator command sets and vocabularies from a list of model files', yargs =>{
@@ -496,7 +507,7 @@ require('yargs')
                 Logger.info(result);
             })
             .catch((err) => {
-                Logger.error(err.message);
+                fail(err.message);
             });
     })
     .command('convert-dcs', 'convert decorator command set between JSON and YAML formats', (yargs) => {
@@ -524,7 +535,7 @@ require('yargs')
                 }
             })
             .catch((err) => {
-                Logger.error(err.message);
+                fail(err.message);
             });
     })
     .command('lint','lint Concerto model file', (yargs) => {
@@ -580,7 +591,7 @@ require('yargs')
                 }
             })
             .catch((err) => {
-                Logger.error(err.message);
+                fail(err.message);
             });
     })
     .option('verbose', {
